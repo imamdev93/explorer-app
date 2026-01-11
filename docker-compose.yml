@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: explorer_db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  backend:
+    build: ./packages/backend
+    container_name: explorer_backend
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+    depends_on:
+      - postgres
+    # Wait for Postgres then push schema and seed
+    command: >
+      sh -c "
+      until bun x prisma db push; do echo 'Waiting for DB...'; sleep 2; done;
+      bun x prisma db seed;
+      bun run src/index.ts
+      "
+
+  frontend:
+    build: ./packages/frontend
+    container_name: explorer_frontend
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_URL: ${VITE_API_URL}
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
