@@ -2,6 +2,7 @@ import { Elysia } from "elysia";
 import { GetFolderTreeUseCase } from "../../../application/use-cases/GetFolderTreeUseCase";
 import { GetFolderDetailsUseCase } from "../../../application/use-cases/GetFolderDetailsUseCase";
 import { PrismaFolderRepository } from "../../database/prisma/PrismaFolderRepository";
+import { ApiResponse } from "../utils/ApiResponse";
 
 import { SearchFoldersUseCase } from "../../../application/use-cases/SearchFoldersUseCase";
 
@@ -12,13 +13,21 @@ const searchFolders = new SearchFoldersUseCase(folderRepository);
 
 export const FolderController = new Elysia({ prefix: "/folders" })
   .get("/", async () => {
-    return await getFolderTree.execute();
+    const folders = await getFolderTree.execute();
+    return ApiResponse.success(folders);
   })
   .get("/search", async ({ query: { q } }) => {
-    if (!q) return [];
-    return await searchFolders.execute(q as string);
+    if (!q) {
+      return ApiResponse.error("not found");
+    }
+    const folders = await searchFolders.execute(q as string);
+    return ApiResponse.success(folders);
   })
-  .get("/:id", async ({ params: { id } }) => {
+  .get("/:id", async ({ params: { id }, set }) => {
     const folder = await getFolderDetails.execute(id);
-    return folder ? { ...folder } : null;
+    if (!folder) {
+      set.status = 404;
+      return ApiResponse.error("not found");
+    }
+    return ApiResponse.success(folder);
   });

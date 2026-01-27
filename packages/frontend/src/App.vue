@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import TreeNode from './components/TreeNode.vue';
+import ToastNotification from './components/ToastNotification.vue';
+import { api } from './utils/api';
 
 interface Folder {
   id: string;
@@ -20,17 +22,25 @@ const searchResults = ref<Folder[]>([]);
 const isSearching = ref(false);
 
 async function fetchTree() {
-  const res = await fetch(`${import.meta.env.VITE_API_URL}/folders`);
-  folders.value = await res.json();
+  try {
+    const response = await api.get<{ data: Folder[] }>('/folders');
+    folders.value = response.data;
+  } catch (e) {
+    console.error("Failed to fetch tree", e);
+  }
 }
 
 async function fetchDetails(id: string) {
-  const res = await fetch(`${import.meta.env.VITE_API_URL}/folders/${id}`);
-  const data = await res.json();
-  if (data) {
-    currentFolder.value = data;
-    currentSubFolders.value = data.children || [];
-    selectedId.value = id; // Update selectedId when details are fetched
+  try {
+    const response = await api.get<{ data: Folder }>('/folders/' + id);
+    if (response.data) {
+      currentFolder.value = response.data;
+      currentSubFolders.value = response.data.children || [];
+      selectedId.value = id; // Update selectedId when details are fetched
+    }
+  } catch (e) {
+    // Optional: clear selection if not found?
+    currentFolder.value = null;
   }
 }
 
@@ -50,9 +60,14 @@ async function performSearch() {
   selectedId.value = null; // Deselect tree node when searching
   currentFolder.value = { id: 'search', name: `Search Results: "${searchQuery.value}"`, children: [] }; // Virtual folder
   
-  const res = await fetch(`${import.meta.env.VITE_API_URL}/folders/search?q=${encodeURIComponent(searchQuery.value)}`);
-  searchResults.value = await res.json();
-  currentSubFolders.value = searchResults.value;
+  try {
+    const response = await api.get<{ data: Folder[] }>(`/folders/search?q=${encodeURIComponent(searchQuery.value)}`);
+    searchResults.value = response.data;
+    currentSubFolders.value = searchResults.value;
+  } catch (e) {
+     searchResults.value = [];
+     currentSubFolders.value = [];
+  }
 }
 
 // Debounce search slightly or just use enter
@@ -78,6 +93,7 @@ function handleSelect(id: string) {
 </script>
 
 <template>
+  <ToastNotification />
   <div class="explorer-container">
     <div class="split-pane">
       <div class="left-panel">
